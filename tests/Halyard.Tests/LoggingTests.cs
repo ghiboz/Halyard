@@ -71,17 +71,20 @@ public class LoggingTests
     }
 
     [Fact]
-    public void The_factory_applies_the_minimum_level()
+    public void The_factory_applies_the_minimum_level_and_closes_the_file()
     {
         using var folder = new TempFolder();
+        ILogger log;
         using (var factory = HalyardLog.Create(new() { AppName = "App", Folder = folder.Path, MinimumLevel = LogLevel.Warning }))
         {
-            var log = factory.CreateLogger("Main");
+            log = factory.CreateLogger("Main");
             log.LogInformation("no");
             log.LogWarning("yes");
         }
+        log.LogWarning("too late"); // disposing the factory must close the file
         var text = File.ReadAllText(Directory.GetFiles(folder.Path)[0]);
         Assert.Contains("yes", text);
         Assert.DoesNotContain("Main: no", text);
+        Assert.DoesNotContain("too late", text);
     }
 }

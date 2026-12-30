@@ -27,6 +27,15 @@ public class UpdateTests
     private static AppUpdater Updater(TempFolder folder, FakeServer server, Action<string, Exception?>? log = null) =>
         new(new ManifestSource(Manifest), new Version(1, 0), folder.File("App.exe", "old version"), new HttpClient(server)) { Log = log };
 
+    /// <summary>Without xUnit's synchronization context, events are raised at once instead of being posted.</summary>
+    private static UpdateMonitor Monitor(AppUpdater updater, UpdateMonitorOptions? options = null)
+    {
+        var context = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(null);
+        try { return new UpdateMonitor(updater, options); }
+        finally { SynchronizationContext.SetSynchronizationContext(context); }
+    }
+
     [Fact]
     public async Task Full_update_swaps_the_files_and_cleans_up()
     {
@@ -85,7 +94,7 @@ public class UpdateTests
     public async Task Automatic_mode_downloads_and_installs_on_exit()
     {
         using var folder = new TempFolder();
-        using var monitor = new UpdateMonitor(Updater(folder, new FakeServer(NewSha)));
+        using var monitor = Monitor(Updater(folder, new FakeServer(NewSha)));
         var ready = 0;
         monitor.Ready += _ => ready++;
         await monitor.CheckAsync();
@@ -101,7 +110,7 @@ public class UpdateTests
     public async Task Notify_only_does_not_download()
     {
         using var folder = new TempFolder();
-        using var monitor = new UpdateMonitor(Updater(folder, new FakeServer(NewSha)), new() { Mode = UpdateMode.NotifyOnly });
+        using var monitor = Monitor(Updater(folder, new FakeServer(NewSha)), new() { Mode = UpdateMode.NotifyOnly });
         var found = 0;
         monitor.Found += _ => found++;
         await monitor.CheckAsync();
@@ -118,7 +127,7 @@ public class UpdateTests
         using var folder = new TempFolder();
         var errors = new List<Exception>();
         var server = new FakeServer(NewSha) { Status = HttpStatusCode.Forbidden };
-        using var monitor = new UpdateMonitor(Updater(folder, server, (_, ex) => { if (ex is not null) errors.Add(ex); }));
+        using var monitor = Monitor(Updater(folder, server, (_, ex) => { if (ex is not null) errors.Add(ex); }));
         await Assert.ThrowsAsync<HttpRequestException>(() => monitor.CheckAsync());
         Assert.NotNull(monitor.LastError);
         Assert.Single(errors);
@@ -133,13 +142,39 @@ public class UpdateTests
     public async Task Scheduled_checks_run_by_themselves()
     {
         using var folder = new TempFolder();
-        using var monitor = new UpdateMonitor(Updater(folder, new FakeServer(NewSha)),
+        using var monitor = Monitor(Updater(folder, new FakeServer(NewSha)),
             new() { FirstCheck = TimeSpan.Zero, OnlyWhenPublished = false });
         var ready = new TaskCompletionSource();
         monitor.Ready += _ => ready.TrySetResult();
         monitor.Start();
         await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(UpdateState.Ready, monitor.State);
+    }
+
+    [Fact]
+    public async Task Events_go_through_the_synchronization_context()
+    {
+        using var folder = new TempFolder();
+        var context = new CountingContext();
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(context);
+        UpdateMonitor monitor;
+        try { monitor = new UpdateMonitor(Updater(folder, new FakeServer(NewSha))); }
+        finally { SynchronizationContext.SetSynchronizationContext(previous); }
+        using (monitor)
+        {
+            var raised = 0;
+            monitor.Changed += () => raised++;
+            await monitor.CheckAsync();
+            Assert.True(raised > 0);
+            Assert.True(context.Posts >= raised);
+        }
+    }
+
+    private sealed class CountingContext : SynchronizationContext
+    {
+        public int Posts { get; private set; }
+        public override void Post(SendOrPostCallback d, object? state) { Posts++; d(state); }
     }
 
     [Fact]

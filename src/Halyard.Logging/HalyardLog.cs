@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Halyard.Logging;
@@ -35,11 +36,12 @@ public static class HalyardLog
     public static ILoggingBuilder AddHalyard(this ILoggingBuilder builder, HalyardLogOptions options)
     {
         builder.SetMinimumLevel(options.MinimumLevel);
-        builder.AddProvider(new FileLoggerProvider(options));
+        // Created by the container, not here: it only disposes (and so closes the file of) what it creates.
+        builder.Services.AddSingleton<ILoggerProvider>(_ => new FileLoggerProvider(options));
         if (options.Console)
         {
             ConsoleWindow.Open();
-            builder.AddProvider(new ConsoleLoggerProvider());
+            builder.Services.AddSingleton<ILoggerProvider>(_ => new ConsoleLoggerProvider());
         }
         return builder;
     }
