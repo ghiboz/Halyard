@@ -1,10 +1,12 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Halyard/Halyard.csproj" />
     <Project Path="src/Halyard.Logging/Halyard.Logging.csproj" />
     <Project Path="src/Halyard.Updates/Halyard.Updates.csproj" />
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/Halyard.Sample/Halyard.Sample.csproj" />
+    <Project Path="samples/Halyard.WpfSample/Halyard.WpfSample.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Halyard.Tests/Halyard.Tests.csproj" />

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>WpfSample</AssemblyName>
+    <RootNamespace>Halyard.WpfSample</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Halyard.Updates\Halyard.Updates.csproj" />
+    <ProjectReference Include="..\..\src\Halyard.Logging\Halyard.Logging.csproj" />
+  </ItemGroup>
+
+</Project>

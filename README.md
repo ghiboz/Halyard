@@ -8,7 +8,12 @@ No installer, no update server: publish a GitHub release and your users get it.
 | `Halyard.Updates` | Finds, downloads, verifies and installs new versions | none |
 | `Halyard.Logging` | Daily log files with clean-up, optional console | `Microsoft.Extensions.Logging` |
 
-The packages are independent. Neither has any UI, so they work with WPF, WinForms, Avalonia and console apps.
+```
+dotnet add package Halyard.Updates
+dotnet add package Halyard.Logging
+```
+
+Or `Halyard`, which installs both. The packages are independent. Neither has any UI, so they work with WPF, WinForms, Avalonia and console apps.
 They need .NET 10. Updates are made for Windows.
 
 ## Updates
@@ -111,11 +116,15 @@ new AppUpdater(source)
 
 ```
 dotnet test
-dotnet pack -c Release -o artifacts
+dotnet pack -c Release -o artifacts/nuget
 ```
 
-`samples/Halyard.Sample` is a small app that updates itself.
+`samples/Halyard.Sample` is a small console app that updates itself.
+
+To watch an update without publishing anything, run `samples\Halyard.WpfSample\try-update.ps1`. It builds
+versions 1.0.0 and 2.0.0 of a WPF app and starts the first. Change the version in its `update.json` to `2.0.0`
+and the app updates itself.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/ghiboz/Halyard/blob/main/LICENSE)
