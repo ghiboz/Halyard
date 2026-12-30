@@ -1,2 +1,121 @@
 # Halyard
-Self-update from GitHub releases and simple logging for single-file .NET desktop apps.
+
+Self-update and logging for .NET desktop apps shipped as **a single exe**.
+No installer, no update server: publish a GitHub release and your users get it.
+
+| Package | What it does | Dependencies |
+| --- | --- | --- |
+| `Halyard.Updates` | Finds, downloads, verifies and installs new versions | none |
+| `Halyard.Logging` | Daily log files with clean-up, optional console | `Microsoft.Extensions.Logging` |
+
+The packages are independent. Neither has any UI, so they work with WPF, WinForms, Avalonia and console apps.
+They need .NET 10. Updates are made for Windows.
+
+## Updates
+
+```csharp
+using Halyard.Updates;
+
+// First thing at startup, before any single-instance check:
+AppUpdater.FinishUpdate(args);
+
+// Then, on the UI thread:
+var updates = new UpdateMonitor(new AppUpdater(new GitHubReleasesSource("owner", "repo", "App.exe")));
+updates.Ready += release => ShowMessage($"Version {release.Version} is ready");
+updates.Start();          // checks after 15 seconds, then every 3 hours
+
+// When the user clicks "Restart to update":
+if (updates.Restart()) CloseTheApp();
+
+// Or when the app closes; the new version starts next time:
+updates.ApplyOnExit();
+```
+
+`UpdateMonitor` never restarts the app by itself. Its `Mode` can be:
+
+- `Automatic`: downloads in the background, then raises `Ready`;
+- `NotifyOnly`: only raises `Found`; call `DownloadAsync` when the user agrees;
+- `Disabled`: no scheduled checks, for example in a Microsoft Store build.
+
+Use `AppUpdater` directly if you want to drive each step yourself.
+
+### Publishing a version
+
+Create a GitHub release in a public repository and attach the exe. The version is read from the release
+title (`0.3.1`, `App 0.3.1`) or, if there is none, from the tag (`v0.3.1`), and must match the file version
+of the exe. Drafts are ignored, and so are pre-releases unless you pass `includePrereleases: true`.
+
+GitHub allows 60 requests per hour per IP address without a token, which is plenty for a check every few hours.
+
+Not on GitHub? Put an `update.json` next to the exe on any https site and use `ManifestSource`:
+
+```json
+{ "version": "0.3.1", "url": "App.exe", "sha256": "...", "date": "2026-12-30", "notes": "- What changed" }
+```
+
+### How it works
+
+1. The new exe is downloaded next to the running one, as `App.new.exe`.
+2. Its SHA-256 and file version are checked. If they are wrong, it is deleted.
+3. The running exe is renamed `App.old.exe` (Windows lets you rename a running exe, not overwrite it) and the
+   new one takes its name. If that fails, the old one is put back.
+4. At the next start `FinishUpdate` waits for the old process to close and deletes the old exe.
+
+Name and folder never change, so shortcuts and "start with Windows" keep working.
+
+### Limits
+
+- The app must be **one file** (`PublishSingleFile`). Other files next to the exe are not updated.
+- The folder must be writable. In `Program Files` it is not: `AppUpdater.CanReplace` is false, so send the
+  user to the download page.
+- The checksum comes from the same place as the exe. It catches damaged downloads, but not a release published
+  by someone who got into your GitHub account. Protect the account, and sign your exe if you can.
+
+Need installers, delta updates or many files? Use [Velopack](https://velopack.io).
+
+## Logging
+
+```csharp
+using Halyard.Logging;
+using Microsoft.Extensions.Logging;
+
+using var logs = HalyardLog.Create(new() { AppName = "App", Console = args.Contains("--console") });
+var log = logs.CreateLogger("Main");
+log.LogInformation("Started");
+```
+
+It writes to `%LOCALAPPDATA%\App\Logs\App-2026-12-30.log`:
+
+```
+2026-12-30 13:28:05.120 [INF] Main: Started
+```
+
+- One file per day, and a new one above 10 MB. Files older than 14 days are deleted. Both limits are options.
+- Every line is written at once, so the last lines before a crash are there.
+- If the file cannot be written, the app goes on.
+- With `Console = true` a windowed app uses the terminal it was started from, or opens a console window.
+  Closing that window closes the app: that is how Windows works.
+
+Already using `Microsoft.Extensions.Logging`? Call `builder.AddHalyard(options)`.
+
+To log what the updater does:
+
+```csharp
+new AppUpdater(source)
+{
+    Log = (message, error) => log.Log(error is null ? LogLevel.Information : LogLevel.Error, error, "{Message}", message),
+}
+```
+
+## Building
+
+```
+dotnet test
+dotnet pack -c Release -o artifacts
+```
+
+`samples/Halyard.Sample` is a small app that updates itself.
+
+## License
+
+[MIT](LICENSE)

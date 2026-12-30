@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Halyard.Updates\Halyard.Updates.csproj" />
+    <ProjectReference Include="..\..\src\Halyard.Logging\Halyard.Logging.csproj" />
+  </ItemGroup>
+
+</Project>

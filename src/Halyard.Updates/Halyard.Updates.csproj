@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Self-update for single-file Windows apps: no installer, no server, just a GitHub release. No UI and no dependencies.</Description>
+    <PackageTags>update;updater;self-update;autoupdate;github-releases;single-file;windows;wpf;avalonia</PackageTags>
+  </PropertyGroup>
+
+</Project>

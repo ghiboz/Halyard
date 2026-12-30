@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Daily log files with clean-up, and an optional console, for desktop apps. Plugs into Microsoft.Extensions.Logging.</Description>
+    <PackageTags>logging;file;console;ilogger;desktop;windows;wpf;avalonia</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>
