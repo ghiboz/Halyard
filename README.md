@@ -125,6 +125,11 @@ To watch an update without publishing anything, run `samples\Halyard.WpfSample\t
 versions 1.0.0 and 2.0.0 of a WPF app and starts the first. Change the version in its `update.json` to `2.0.0`
 and the app updates itself.
 
+### Releasing
+
+Publish a GitHub release with a tag like `v0.1.1`: `.github/workflows/publish.yml` runs the tests and pushes the
+packages to nuget.org with that version.
+
 ## License
 
 [MIT](https://github.com/ghiboz/Halyard/blob/main/LICENSE)

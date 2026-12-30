@@ -1,0 +1,59 @@
+# Publishing a GitHub release tests, packs and pushes the packages to nuget.org.
+# The version is the tag: v0.1.1 -> 0.1.1. There is no API key to store: nuget.org trusts this
+# workflow (Trusted Publishing) and gives it a key that lasts one hour.
+# Started by hand (Actions > Publish > Run workflow) it does everything except the push.
+name: Publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write # to prove to nuget.org who we are
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Version from the tag
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if ($env:TAG -notmatch '^v?(\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)$') { throw "The tag '$env:TAG' is not a version like v0.1.1" }
+          "VERSION=$($Matches[1])" >> $env:GITHUB_ENV
+
+      - name: Test
+        run: dotnet test -c Release
+
+      # With no VERSION (started by hand) the one in Directory.Build.props is used.
+      - name: Pack
+        shell: pwsh
+        run: |
+          $version = if ($env:VERSION) { "-p:Version=$env:VERSION" }
+          dotnet pack -c Release -o artifacts/nuget $version
+
+      - name: Sign in to nuget.org
+        if: github.event_name == 'release'
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ghiboz
+
+      - name: Push
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "artifacts/nuget/*.nupkg" --api-key $env:KEY --source https://api.nuget.org/v3/index.json --skip-duplicate
