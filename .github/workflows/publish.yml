@@ -1,13 +1,19 @@
 # Publishing a GitHub release tests, packs and pushes the packages to nuget.org.
 # The version is the tag: v0.1.1 -> 0.1.1. There is no API key to store: nuget.org trusts this
 # workflow (Trusted Publishing) and gives it a key that lasts one hour.
-# Started by hand (Actions > Publish > Run workflow) it does everything except the push.
+# By hand (Actions > Publish > Run workflow): with no version it does everything except the push; with a
+# version it publishes it, e.g. to try again a release that failed, without touching release and tag.
 name: Publish
 
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, e.g. 0.2.0 (empty = only a test, nothing is published)
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -25,35 +31,46 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Version from the tag
-        if: github.event_name == 'release'
+      # Sets VERSION only when there is something to publish.
+      - name: Version
         shell: pwsh
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          REQUESTED: ${{ github.event.release.tag_name || inputs.version }}
         run: |
-          if ($env:TAG -notmatch '^v?(\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)$') { throw "The tag '$env:TAG' is not a version like v0.1.1" }
+          if (-not $env:REQUESTED) { Write-Host 'Only a test: nothing will be published.'; exit 0 }
+          if ($env:REQUESTED -notmatch '^v?(\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)$') { throw "'$env:REQUESTED' is not a version like v0.1.1" }
           "VERSION=$($Matches[1])" >> $env:GITHUB_ENV
 
       - name: Test
         run: dotnet test -c Release
 
-      # With no VERSION (started by hand) the one in Directory.Build.props is used.
+      # With no VERSION the one in Directory.Build.props is used.
       - name: Pack
         shell: pwsh
         run: |
           $version = if ($env:VERSION) { "-p:Version=$env:VERSION" }
           dotnet pack -c Release -o artifacts/nuget $version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $packages = @(Get-ChildItem artifacts/nuget -Filter *.nupkg)
+          if ($packages.Count -eq 0) { throw 'No packages in artifacts/nuget.' }
+          Write-Host "Packages: $($packages.Name -join ', ')"
 
       - name: Sign in to nuget.org
-        if: github.event_name == 'release'
+        if: env.VERSION != ''
         id: login
         uses: NuGet/login@v1
         with:
           user: ghiboz
 
+      # One file at a time: on Windows "dotnet nuget push" does not find "folder/*.nupkg". The symbols
+      # (.snupkg) next to each package go with it.
       - name: Push
-        if: github.event_name == 'release'
+        if: env.VERSION != ''
         shell: pwsh
         env:
           KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
-        run: dotnet nuget push "artifacts/nuget/*.nupkg" --api-key $env:KEY --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: |
+          foreach ($package in Get-ChildItem artifacts/nuget -Filter *.nupkg) {
+            dotnet nuget push $package.FullName --api-key $env:KEY --source https://api.nuget.org/v3/index.json --skip-duplicate
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

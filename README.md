@@ -157,6 +157,9 @@ and the app updates itself.
 Publish a GitHub release with a tag like `v0.1.1`: `.github/workflows/publish.yml` runs the tests and pushes the
 packages to nuget.org with that version.
 
+If it fails halfway, fix the problem and start it by hand (Actions > Publish > Run workflow) with the version: packages
+already published are skipped. With no version it is only a test.
+
 ## License
 
 [MIT](https://github.com/ghiboz/Halyard/blob/main/LICENSE)
