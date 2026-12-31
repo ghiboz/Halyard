@@ -18,7 +18,7 @@ namespace Halyard.App;
 public sealed class SingleInstance : IDisposable
 {
     private const int MaxMessageBytes = 1024 * 1024;
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
     private readonly Mutex? _mutex;
     private readonly string _pipe;
@@ -42,7 +42,7 @@ public sealed class SingleInstance : IDisposable
         else
         {
             mutex.Dispose();
-            NotifiedFirst = Task.Run(() => NotifyAsync(args)).GetAwaiter().GetResult(); // on the pool: no deadlock on the UI thread
+            NotifiedFirst = Notify(args);
         }
     }
 
@@ -168,18 +168,19 @@ public sealed class SingleInstance : IDisposable
 
     // --- Later instance -----------------------------------------------------------------------------
 
-    private async Task<bool> NotifyAsync(string[] args)
+    private bool Notify(string[] args)
     {
         try
         {
-            using var timeout = new CancellationTokenSource(Timeout);
-            await using var client = new NamedPipeClientStream(".", _pipe, PipeDirection.Out, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-            await client.ConnectAsync(timeout.Token).ConfigureAwait(false);
+            // On this thread, which has nothing else to do: ConnectAsync would keep one of the pool busy waiting.
+            using var client = new NamedPipeClientStream(".", _pipe, PipeDirection.Out, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            client.Connect(Timeout);
             // Windows lets only the app in use change the foreground window: that is this process, just started
             // by the user, which passes the right on.
             if (OperatingSystem.IsWindows() && GetNamedPipeServerProcessId(client.SafePipeHandle, out var first))
                 AllowSetForegroundWindow(first);
-            await client.WriteAsync(Encode(args), timeout.Token).ConfigureAwait(false);
+            using var timeout = new CancellationTokenSource(Timeout); // the first instance may be stuck
+            client.WriteAsync(Encode(args), timeout.Token).AsTask().GetAwaiter().GetResult();
             return true;
         }
         catch (Exception ex) when (ex is IOException or OperationCanceledException or TimeoutException or UnauthorizedAccessException)

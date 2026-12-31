@@ -53,12 +53,16 @@ public class SingleInstanceTests
         {
             if (Interlocked.Increment(ref count) == 10) all.TrySetResult();
         };
-        var told = await Task.WhenAll(Enumerable.Range(0, 10).Select(i => Task.Run(() =>
+        // A thread each, as if they were processes: on the pool they would take the threads the first one needs.
+        var told = 0;
+        var starts = Enumerable.Range(0, 10).Select(i => new Thread(() =>
         {
             using var other = SingleInstance.Start(_id, [i.ToString()]);
-            return other.NotifiedFirst;
-        })));
-        Assert.True(told.All(t => t));
+            if (other.NotifiedFirst) Interlocked.Increment(ref told);
+        })).ToList();
+        starts.ForEach(t => t.Start());
+        starts.ForEach(t => t.Join());
+        Assert.Equal(10, told);
         await all.Task.WaitAsync(Soon);
     }
 
