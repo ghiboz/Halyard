@@ -1,13 +1,18 @@
-# Halyard
+![Halyard: self-update, logging and single instance for .NET desktop apps in one exe](https://raw.githubusercontent.com/ghiboz/Halyard/main/assets/banner.png)
+
+[![NuGet](https://img.shields.io/nuget/v/Halyard?logo=nuget&label=NuGet&color=34679A)](https://www.nuget.org/packages/Halyard)
+[![Publish](https://github.com/ghiboz/Halyard/actions/workflows/publish.yml/badge.svg)](https://github.com/ghiboz/Halyard/actions/workflows/publish.yml)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet)](https://dotnet.microsoft.com)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/ghiboz/Halyard/blob/main/LICENSE)
 
 Self-update, logging and single instance for .NET desktop apps shipped as **a single exe**.
 No installer, no update server: publish a GitHub release and your users get it.
 
-| Package | What it does | Dependencies |
-| --- | --- | --- |
-| `Halyard.Updates` | Finds, downloads, verifies and installs new versions | none |
-| `Halyard.Logging` | Daily log files with clean-up, optional console | `Microsoft.Extensions.Logging` |
-| `Halyard.App` | Single instance: a second start tells the first one and closes | none |
+| Package | Version | What it does | Dependencies |
+| --- | --- | --- | --- |
+| `Halyard.Updates` | [![NuGet](https://img.shields.io/nuget/v/Halyard.Updates?label=&color=34679A)](https://www.nuget.org/packages/Halyard.Updates) | Finds, downloads, verifies and installs new versions | none |
+| `Halyard.Logging` | [![NuGet](https://img.shields.io/nuget/v/Halyard.Logging?label=&color=34679A)](https://www.nuget.org/packages/Halyard.Logging) | Daily log files with clean-up, optional console | `Microsoft.Extensions.Logging` |
+| `Halyard.App` | [![NuGet](https://img.shields.io/nuget/v/Halyard.App?label=&color=34679A)](https://www.nuget.org/packages/Halyard.App) | Single instance: a second start tells the first one and closes | none |
 
 ```
 dotnet add package Halyard.Updates
