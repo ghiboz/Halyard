@@ -116,6 +116,29 @@ It writes to `%LOCALAPPDATA%\App\Logs\App-2026-12-30.log`:
 - With `Console = true` a windowed app uses the terminal it was started from, or opens a console window.
   Closing that window closes the app: that is how Windows works.
 
+### Levels
+
+`MinimumLevel` is the least important level to write (default: `Information`). For example everything in Debug
+builds and only warnings and errors in Release:
+
+```csharp
+var options = new HalyardLogOptions
+{
+    AppName = "App",
+#if DEBUG
+    MinimumLevel = LogLevel.Trace,
+#else
+    MinimumLevel = LogLevel.Warning,
+#endif
+};
+using var logs = HalyardLog.Create(options);
+```
+
+With `Warning` you also lose the lines on versions and updates, which help when a user sends you a log.
+
+- `ConsoleLevel` gives the console a level of its own, e.g. everything there and only `Information` in the file.
+- Both can change while the app runs, for a "Detailed log" setting: `options.MinimumLevel = LogLevel.Trace;`
+
 Already using `Microsoft.Extensions.Logging`? Call `builder.AddHalyard(options)`.
 
 To log what the updater does:

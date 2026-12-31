@@ -71,6 +71,56 @@ public class LoggingTests
     }
 
     [Fact]
+    public void The_level_can_change_while_running()
+    {
+        using var folder = new TempFolder();
+        var options = new HalyardLogOptions { AppName = "App", Folder = folder.Path };
+        using (var factory = HalyardLog.Create(options))
+        {
+            var log = factory.CreateLogger("Main");
+            log.LogDebug("before");
+            Assert.False(log.IsEnabled(LogLevel.Debug));
+            options.MinimumLevel = LogLevel.Trace;
+            Assert.True(log.IsEnabled(LogLevel.Trace));
+            log.LogDebug("detailed");
+            options.MinimumLevel = LogLevel.Error;
+            log.LogWarning("after");
+        }
+        var text = File.ReadAllText(Directory.GetFiles(folder.Path)[0]);
+        Assert.Contains("[DBG] Main: detailed", text);
+        Assert.DoesNotContain("before", text);
+        Assert.DoesNotContain("after", text);
+    }
+
+    [Fact]
+    public void The_console_can_have_its_own_level()
+    {
+        var options = new HalyardLogOptions { AppName = "App", MinimumLevel = LogLevel.Warning };
+        using var provider = new ConsoleLoggerProvider(options);
+        var log = provider.CreateLogger("Main");
+        Assert.False(log.IsEnabled(LogLevel.Information)); // the same as the file
+        options.ConsoleLevel = LogLevel.Debug;
+        Assert.True(log.IsEnabled(LogLevel.Debug));
+        Assert.False(log.IsEnabled(LogLevel.Trace));
+    }
+
+    [Fact]
+    public void In_an_app_with_its_own_logging_the_other_loggers_keep_their_filters()
+    {
+        using var folder = new TempFolder();
+        using (var factory = LoggerFactory.Create(b => b
+            .AddHalyard(new() { AppName = "App", Folder = folder.Path, MinimumLevel = LogLevel.Debug })
+            .AddFilter("Noisy", LogLevel.Error)))
+        {
+            factory.CreateLogger("Noisy.Part").LogWarning("no");
+            factory.CreateLogger("Main").LogDebug("yes");
+        }
+        var text = File.ReadAllText(Directory.GetFiles(folder.Path)[0]);
+        Assert.Contains("Main: yes", text);
+        Assert.DoesNotContain("Noisy", text);
+    }
+
+    [Fact]
     public void The_factory_applies_the_minimum_level_and_closes_the_file()
     {
         using var folder = new TempFolder();

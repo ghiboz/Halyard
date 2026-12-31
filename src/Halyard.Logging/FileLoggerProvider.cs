@@ -28,7 +28,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
     /// <summary>The file in use (null = nothing written yet), e.g. for an "Open log" menu item.</summary>
     public string? CurrentFile { get; private set; }
 
-    public ILogger CreateLogger(string categoryName) => new LineLogger(categoryName, _time, Write);
+    public ILogger CreateLogger(string categoryName) => new LineLogger(categoryName, _time, () => _options.MinimumLevel, Write);
 
     private void Write(LogLevel level, DateTimeOffset now, string text)
     {
