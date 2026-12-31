@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Single instance for desktop apps: a second start tells the first one, with its arguments, and closes. No UI and no dependencies.</Description>
+    <PackageTags>single-instance;desktop;windows;wpf;winforms;avalonia</PackageTags>
+  </PropertyGroup>
+
+</Project>

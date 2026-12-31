@@ -110,6 +110,14 @@ public partial class MainWindow : Window
     private void Edit_Click(object sender, RoutedEventArgs e) =>
         Process.Start("notepad.exe", $"\"{Path.Combine(_folder, "update.json")}\"");
 
+    /// <summary>The app was started again while open: to the front.</summary>
+    public void StartedAgain(string[] args)
+    {
+        Write($"Started again{(args.Length == 0 ? "" : " with: " + string.Join(' ', args))}.", null);
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
     /// <summary>To the log (file and console) and to the window. Called on any thread.</summary>
     private void Write(string message, Exception? error)
     {

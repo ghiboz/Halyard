@@ -2,8 +2,8 @@
 
   <!-- No code of its own: installing "Halyard" installs all the packages. -->
   <PropertyGroup>
-    <Description>Self-update from GitHub releases and simple logging for single-file .NET desktop apps. Installs Halyard.Updates and Halyard.Logging.</Description>
-    <PackageTags>update;self-update;autoupdate;github-releases;logging;single-file;desktop;windows;wpf;avalonia</PackageTags>
+    <Description>Self-update from GitHub releases, simple logging and single instance for single-file .NET desktop apps. Installs Halyard.Updates, Halyard.Logging and Halyard.App.</Description>
+    <PackageTags>update;self-update;autoupdate;github-releases;logging;single-instance;single-file;desktop;windows;wpf;avalonia</PackageTags>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <IncludeSymbols>false</IncludeSymbols>
     <NoWarn>$(NoWarn);NU5128</NoWarn>
@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Halyard.Updates\Halyard.Updates.csproj" />
     <ProjectReference Include="..\Halyard.Logging\Halyard.Logging.csproj" />
+    <ProjectReference Include="..\Halyard.App\Halyard.App.csproj" />
   </ItemGroup>
 
 </Project>

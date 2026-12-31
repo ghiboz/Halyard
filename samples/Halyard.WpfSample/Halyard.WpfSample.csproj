@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Halyard.Updates\Halyard.Updates.csproj" />
     <ProjectReference Include="..\..\src\Halyard.Logging\Halyard.Logging.csproj" />
+    <ProjectReference Include="..\..\src\Halyard.App\Halyard.App.csproj" />
   </ItemGroup>
 
 </Project>

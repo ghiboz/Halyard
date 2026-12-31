@@ -198,6 +198,69 @@ public class UpdateTests
     }
 
     [Fact]
+    public async Task A_setting_can_ask_for_prereleases()
+    {
+        const string json = """[{ "name": "2.0", "prerelease": true, "assets": [{ "name": "App.exe", "browser_download_url": "https://x/2" }] }]""";
+        using var http = new HttpClient(new FixedAnswer(json));
+        Assert.Null(await UpdateSource.Parse("github:owner/repo/App.exe")!.LatestAsync(http, default));
+        var release = await UpdateSource.Parse("github:owner/repo/App.exe", includePrereleases: true)!.LatestAsync(http, default);
+        Assert.Equal(new Version(2, 0), release!.Version);
+    }
+
+    private sealed class FixedAnswer(string body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage { Content = new StringContent(body) });
+    }
+
+    [Fact]
+    public void GitHub_asset_by_name()
+    {
+        const string json = """[{ "name": "1.0", "assets": [{ "name": "App.zip", "browser_download_url": "https://x/zip" }, { "name": "App.exe", "browser_download_url": "https://x/exe" }] }]""";
+        Assert.Equal("https://x/exe", GitHubReleasesSource.Parse(json)!.Download.ToString()); // default: the first exe
+        Assert.Equal("https://x/zip", GitHubReleasesSource.Parse(json, "app.ZIP")!.Download.ToString());
+        Assert.Null(GitHubReleasesSource.Parse(json, "Other.exe"));
+        Assert.Null(GitHubReleasesSource.Parse("[]"));
+    }
+
+    [Fact]
+    public void Manifest_with_a_relative_url_points_next_to_it()
+    {
+        var release = UpdateManifest.Parse($$"""
+            { "version": "v0.2.9832.100", "url": "App.exe", "sha256": "{{NewSha.ToUpperInvariant()}}", "date": "2026-11-27", "notes": "- New thing" }
+            """, Manifest);
+        Assert.Equal(new Version(0, 2, 9832, 100), release.Version);
+        Assert.Equal("https://example.com/releases/App.exe", release.Download.ToString());
+        Assert.Equal(NewSha, release.Sha256);
+        Assert.Equal("- New thing", release.Notes);
+        Assert.Equal(new DateOnly(2026, 11, 27), release.Date!.Value);
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("""{ "url": "App.exe" }""")]
+    [InlineData("""{ "version": "next", "url": "App.exe" }""")]
+    [InlineData("""{ "version": "1.0" }""")]
+    [InlineData("""{ "version": "1.0", "url": "App.exe", "sha256": "123" }""")]
+    public void Invalid_manifests_are_refused(string json) =>
+        Assert.Throws<FormatException>(() => { UpdateManifest.Parse(json, Manifest); });
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("github:only-owner")]
+    [InlineData("ftp://example.com/update.json")]
+    public void Invalid_source_settings(string text) => Assert.Null(UpdateSource.Parse(text));
+
+    [Fact]
+    public void Clean_up_removes_only_the_leftovers_of_this_app()
+    {
+        using var folder = new TempFolder();
+        foreach (var name in new[] { "App.exe", "App.old.exe", "App.old-20261127120000.exe", "App.new.exe.part", "Other.old.exe" }) folder.File(name, "x");
+        AppUpdater.CleanUp(folder.File("App.exe"));
+        Assert.Equal("App.exe,Other.old.exe", string.Join(',', Directory.GetFiles(folder.Path).Select(Path.GetFileName).Order()));
+    }
+
+    [Fact]
     public void Plain_http_is_refused()
     {
         Assert.Null(UpdateSource.Parse("http://example.com/update.json"));

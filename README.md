@@ -1,19 +1,21 @@
 # Halyard
 
-Self-update and logging for .NET desktop apps shipped as **a single exe**.
+Self-update, logging and single instance for .NET desktop apps shipped as **a single exe**.
 No installer, no update server: publish a GitHub release and your users get it.
 
 | Package | What it does | Dependencies |
 | --- | --- | --- |
 | `Halyard.Updates` | Finds, downloads, verifies and installs new versions | none |
 | `Halyard.Logging` | Daily log files with clean-up, optional console | `Microsoft.Extensions.Logging` |
+| `Halyard.App` | Single instance: a second start tells the first one and closes | none |
 
 ```
 dotnet add package Halyard.Updates
 dotnet add package Halyard.Logging
+dotnet add package Halyard.App
 ```
 
-Or `Halyard`, which installs both. The packages are independent. Neither has any UI, so they work with WPF, WinForms, Avalonia and console apps.
+Or `Halyard`, which installs them all. The packages are independent. None has any UI, so they work with WPF, WinForms, Avalonia and console apps.
 They need .NET 10. Updates are made for Windows.
 
 ## Updates
@@ -48,7 +50,15 @@ Use `AppUpdater` directly if you want to drive each step yourself.
 
 Create a GitHub release in a public repository and attach the exe. The version is read from the release
 title (`0.3.1`, `App 0.3.1`) or, if there is none, from the tag (`v0.3.1`), and must match the file version
-of the exe. Drafts are ignored, and so are pre-releases unless you pass `includePrereleases: true`.
+of the exe. Drafts are ignored.
+
+**Pre-releases are ignored too**, unless you ask for them. If all your releases are marked as pre-releases, users get
+no updates without this:
+
+```csharp
+new GitHubReleasesSource("owner", "repo", "App.exe", includePrereleases: true)
+UpdateSource.Parse("github:owner/repo/App.exe", includePrereleases: true)   // the same, from a setting
+```
 
 GitHub allows 60 requests per hour per IP address without a token, which is plenty for a check every few hours.
 
@@ -111,6 +121,23 @@ new AppUpdater(source)
     Log = (message, error) => log.Log(error is null ? LogLevel.Information : LogLevel.Error, error, "{Message}", message),
 }
 ```
+
+## Single instance
+
+```csharp
+using Halyard.App;
+
+AppUpdater.FinishUpdate(args);   // first, if you use Halyard.Updates
+using var instance = SingleInstance.Start("App", args);
+if (!instance.IsFirst) return;   // already open: the other one has been told
+
+instance.Activated += otherArgs => ShowMainWindow();   // on the UI thread, if added there
+```
+
+- One instance per user session. Different users on the same PC do not meet.
+- The first instance receives the arguments of the later start, for example a file to open.
+- It is also allowed to come to the foreground, which Windows normally denies to an app in the background.
+- Starts that arrive while the app is still opening are kept until you add the handler.
 
 ## Building
 

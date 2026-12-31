@@ -19,14 +19,19 @@ public static class UpdateSource
     /// From a setting: "github:owner/repo" (or "github:owner/repo/App.exe" to name the file) for the
     /// GitHub releases, or the address of an update.json manifest. Null if empty or not valid.
     /// </summary>
-    public static IUpdateSource? Parse(string? text)
+    public static IUpdateSource? Parse(string? text) => Parse(text, includePrereleases: false);
+
+    /// <inheritdoc cref="Parse(string?)"/>
+    /// <param name="text">The setting.</param>
+    /// <param name="includePrereleases">Take GitHub pre-releases too: needed if all the releases are marked so.</param>
+    public static IUpdateSource? Parse(string? text, bool includePrereleases)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
         text = text.Trim();
         if (text.StartsWith("github:", StringComparison.OrdinalIgnoreCase))
         {
             var parts = text["github:".Length..].Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            return parts.Length is 2 or 3 ? new GitHubReleasesSource(parts[0], parts[1], parts.Length == 3 ? parts[2] : null) : null;
+            return parts.Length is 2 or 3 ? new GitHubReleasesSource(parts[0], parts[1], parts.Length == 3 ? parts[2] : null, includePrereleases) : null;
         }
         return Uri.TryCreate(text, UriKind.Absolute, out var url) && IsSafe(url) ? new ManifestSource(url) : null;
     }
